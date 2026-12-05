@@ -174,6 +174,15 @@ export async function rebindNote(
 }
 
 export type TerminalRef = { id: string; title?: string }
+
+// The tab a host reports as active, only when it is one of that payload's terminals. Hosts that
+// do not send the field, or send an id the terminal list does not hold, give null.
+export function activeTerminalOf(ctx: unknown): string | null {
+  const o = ctx && typeof ctx === 'object' ? (ctx as { activeTerminalId?: unknown; terminals?: unknown }) : {}
+  const id = o.activeTerminalId
+  if (typeof id !== 'string' || !id || !Array.isArray(o.terminals)) return null
+  return o.terminals.some((t) => t && (t as TerminalRef).id === id) ? id : null
+}
 export type AgentRef = {
   terminalId: string | null
   title: string | null

@@ -92,3 +92,4 @@ body { font: 12px/1.4 var(--orca-font-sans, -apple-system, BlinkMacSystemFont, '
 .toast[hidden], .confirm[hidden] { display: none; }
 .confirm { flex: none; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-top: 1px solid var(--border); font-size: 11px; background: var(--accent); }
 .confirm span { flex: 1; }
+#count { white-space: nowrap; flex: none; }

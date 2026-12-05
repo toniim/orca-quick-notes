@@ -74,3 +74,41 @@ test('plainJson drops undefined fields and keeps null, so the host accepts the r
   assert.equal('terminalTitle' in clean, false)
   assert.equal(helpers.plainJson(undefined), undefined)
 })
+
+// ---- follow the active tab ----------------------------------------------------------------
+
+const { followDecision, isTyping } = helpers
+const IDS = ['t1', 't2', 't3']
+
+test('followDecision: a valid id other than the open tab switches', () => {
+  assert.equal(followDecision('t2', IDS, 't1', false), 'switch')
+  assert.equal(followDecision('t2', IDS, null, false), 'switch')
+})
+
+test('followDecision: an id that is not one of the terminals is ignored', () => {
+  assert.equal(followDecision('gone', IDS, 't1', false), 'ignore')
+  assert.equal(followDecision('t2', [], 't1', false), 'ignore')
+  assert.equal(followDecision('t2', undefined, 't1', false), 'ignore')
+})
+
+test('followDecision: no id, or the tab already open, is ignored', () => {
+  assert.equal(followDecision(undefined, IDS, 't1', false), 'ignore')
+  assert.equal(followDecision(null, IDS, 't1', false), 'ignore')
+  assert.equal(followDecision(7, IDS, 't1', false), 'ignore')
+  assert.equal(followDecision('t1', IDS, 't1', false), 'ignore')
+})
+
+test('followDecision: typing defers; the deferred call applies the latest id', () => {
+  assert.equal(followDecision('t2', IDS, 't1', true), 'defer')
+  // t3 became active while deferred; once typing stops the latest id is what switches.
+  assert.equal(followDecision('t3', IDS, 't1', false), 'switch')
+  // The user moved to the active tab by hand meanwhile: nothing left to do.
+  assert.equal(followDecision('t3', IDS, 't3', false), 'ignore')
+})
+
+test('isTyping: needs editor focus and a key within 2 s', () => {
+  assert.equal(isTyping(true, 10_000, 11_999), true)
+  assert.equal(isTyping(true, 10_000, 12_000), false)
+  assert.equal(isTyping(false, 10_000, 10_100), false)
+  assert.equal(isTyping(true, undefined, 10_100), false)
+})

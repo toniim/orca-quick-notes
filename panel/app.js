@@ -140,12 +140,19 @@
   }
 
   function paintScopeName() {
-    var label = cur.label
-    scopeName.textContent = label
-    scopeBtn.title = cur.workspaceId ? (cur.terminalId ? 'Tab note · ' + cur.workspaceId : 'Workspace note · ' + cur.workspaceId) : 'No workspace focused'
+    // The header names the note's tab, so the target is plain before anything is typed or inserted.
+    var label = cur.terminalId && !cur.orphan ? 'Tab · ' + (cur.terminalTitle || cur.label) : cur.label
+    scopeName.textContent = ellipsize(label, 40)
+    scopeName.title = label
+    scopeBtn.title = cur.workspaceId ? label + ' (show or hide the notes list)' : 'No workspace focused'
   }
 
-  function load(scope) {
+  function ellipsize(text, max) {
+    return text.length > max ? text.slice(0, max - 1) + '…' : text
+  }
+
+  // `preloaded` is a notes.get-shaped answer the caller already fetched (tab.open returns one).
+  function load(scope, preloaded) {
     var seq = ++cur.seq
     cur.workspaceId = scope.workspaceId
     cur.terminalId = scope.terminalId || null
@@ -156,7 +163,8 @@
     paintScopeName()
     renderScopes()
     renderTarget()
-    return request('notes.get', { workspaceId: cur.workspaceId, terminalId: cur.terminalId }).then(function (r) {
+    var got = preloaded ? Promise.resolve(preloaded) : request('notes.get', { workspaceId: cur.workspaceId, terminalId: cur.terminalId })
+    return got.then(function (r) {
       if (seq !== cur.seq) return // a newer switch won
       var note = r && r.note
       editor.value = note ? note.text : ''
@@ -181,11 +189,22 @@
   }
 
   // Picking a live tab switches the note and the send-to terminal together: the tab becomes the
-  // workspace's last used one, which is also what opens by default next time.
+  // workspace's last used one, which is also what opens by default next time. A click also brings
+  // that tab forward in Orca (the worker does it and answers with the note), so the terminal on
+  // screen is the one the note is for. Only a click does this, never a refresh or a follow.
   function selectTab(t) {
     var wid = cur.workspaceId
+    var scope = { workspaceId: wid, terminalId: t.terminalId, terminalTitle: t.title, label: t.title }
+    var same = wid === cur.workspaceId && t.terminalId === cur.terminalId && !cur.orphan
     request('target.set', { workspaceId: wid, terminalId: t.terminalId, target: t.terminalId }).catch(function () {})
-    selectScope({ workspaceId: wid, terminalId: t.terminalId, terminalTitle: t.title, label: t.title })
+    ui.bindKey = ui.deleteKey = null
+    ui.error = ''
+    pendingFollow = false
+    lastActive = t.terminalId // what Orca shows after the focus is this tab; do not follow it back
+    if (same) { request('tab.open', scope).catch(function () {}); return }
+    flush().then(function () {
+      return request('tab.open', scope).then(function (r) { return load(scope, r) }, function () { return load(scope) })
+    })
   }
 
   function workspaceScope() {
@@ -217,6 +236,42 @@
     })
   }
 
+  // ---- follow the tab Orca reports as active -------------------------------------------------
+  // Only when the host sends activeTerminalId; without it nothing here runs. A switch from here
+  // never focuses the terminal: Orca is already showing it.
+
+  var lastActive = null // the last activeTerminalId seen
+  var pendingFollow = false // a change not applied yet (the user was typing)
+  var ctxTerminals = [] // the terminals of the last context payload
+  var lastKeyAt = 0
+  var followTimer = null
+
+  function followNow() {
+    clearTimeout(followTimer)
+    if (!pendingFollow) return
+    var ids = ctxTerminals.map(function (t) { return t.id })
+    var typing = Ed.isTyping(document.activeElement === editor, lastKeyAt, Date.now())
+    var d = Ed.followDecision(lastActive, ids, cur.orphan ? null : cur.terminalId, typing)
+    if (d === 'defer') {
+      // Ask again after 2 s idle (the blur listener asks sooner), with the latest id.
+      followTimer = setTimeout(followNow, Math.max(100, Ed.TYPING_MS - (Date.now() - lastKeyAt) + 20))
+      return
+    }
+    pendingFollow = false
+    if (d !== 'switch') return
+    var t = ctxTerminals.filter(function (x) { return x.id === lastActive })[0]
+    var title = (t && t.title) || lastActive
+    selectScope({ workspaceId: focused.workspaceId, terminalId: lastActive, terminalTitle: title, label: title })
+  }
+
+  function onActive(ctx) {
+    ctxTerminals = ctx && Array.isArray(ctx.terminals) ? ctx.terminals : []
+    var id = ctx && typeof ctx.activeTerminalId === 'string' && ctx.activeTerminalId ? ctx.activeTerminalId : null
+    if (!id) return // field absent: today's behaviour
+    if (id !== lastActive) { lastActive = id; pendingFollow = true }
+    followNow()
+  }
+
   function onContext(ctx) {
     var id = ctx && ctx.workspaceId ? ctx.workspaceId : null
     var label = ctx ? (ctx.displayName || ctx.branch || 'Workspace') : 'Global note'
@@ -228,9 +283,12 @@
       if (noticeChanged) renderScopes()
       if (cur.terminalId === null && label !== cur.label) { cur.label = label; paintScopeName() }
       scheduleRefresh()
+      onActive(ctx)
       return
     }
     focused.workspaceId = id
+    lastActive = null
+    pendingFollow = false
     // Save the note we are leaving under its own scope, then open the new workspace's note.
     var leaving = snapshot()
     var text = editor.value
@@ -241,7 +299,7 @@
     scopes = null
     ui.bindKey = ui.deleteKey = null
     var done = wasDirty ? save(leaving, text, caret) : Promise.resolve()
-    done.then(function () { return openDefault() })
+    done.then(function () { return openDefault() }).then(function () { onActive(ctx) })
   }
 
   // ---- scope list ---------------------------------------------------------------------------
@@ -261,7 +319,7 @@
       var tab = curTab()
       if (cur.terminalId && !cur.orphan) {
         if (tab) {
-          cur.terminalTitle = tab.title
+          if (cur.terminalTitle !== tab.title) { cur.terminalTitle = tab.title; paintScopeName() }
         } else if (r.terminalsKnown) {
           // The tab we were editing is gone: its note is now orphaned. Save, then open the default tab.
           flush().then(function () { return load(defaultScope(r)) })
@@ -580,9 +638,12 @@
     var ok = canInsert()
     insertBtn.disabled = !ok
     insertMore.disabled = !ok
-    insertBtn.textContent = selectionText() ? 'Insert selection' : 'Insert note'
+    var what = selectionText() ? 'Insert selection' : 'Insert note'
+    var tab = ok ? (cur.terminalId ? curTab() : tabById(scopes && scopes.target)) : null
+    var name = tab ? tab.title : ok && cur.terminalId ? cur.terminalTitle : ''
+    insertBtn.textContent = name ? 'Insert → ' + ellipsize(name, 14) : what
     insertBtn.title = ok
-      ? 'Type into the terminal without pressing Enter (Mod+Enter)'
+      ? (name ? what + ' into ' + name + ' without pressing Enter (Mod+Enter)' : 'Type into the terminal without pressing Enter (Mod+Enter)')
       : cur.orphan ? 'This note\'s tab is closed. Bind it to a tab first.' : 'No workspace focused'
   }
 
@@ -690,7 +751,8 @@
     schedule()
     markCurrentDot()
   })
-  editor.addEventListener('blur', function () { flush() })
+  editor.addEventListener('blur', function () { flush(); followNow() })
+  editor.addEventListener('keydown', function () { lastKeyAt = Date.now() })
   window.addEventListener('pagehide', function () { flush() })
   document.addEventListener('visibilitychange', function () { if (document.hidden) flush() })
 
@@ -714,7 +776,7 @@
     var seq = ++readSeq
     return request('context.get').then(function (r) {
       if (seq !== readSeq) return
-      boot(r && r.workspaceKey ? { workspaceId: r.workspaceKey, displayName: r.label, tabsUnavailable: r.tabsUnavailable } : null)
+      boot(r && r.workspaceKey ? { workspaceId: r.workspaceKey, displayName: r.label, tabsUnavailable: r.tabsUnavailable, terminals: r.terminals, activeTerminalId: r.activeTerminalId } : null)
     }, function () {
       if (seq === readSeq && first) boot(null)
     })

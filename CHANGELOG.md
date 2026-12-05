@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3
+
+- Clicking a tab note in the list now also shows that terminal tab in Orca, so the terminal on screen is the one the note is for.
+- The editor header names the tab ("Tab · <title>") and the Insert button reads "Insert → <title>", so you can see where a note will go before you insert it.
+- Ready for Orca versions that tell plugins which tab is active: the panel then opens that tab's note on its own. It waits while you are typing and saves the current note first.
+
 ## 1.0.2
 
 - The panel now says when the tabs of a workspace cannot be listed, which is the case for workspaces on a paired Orca server. The workspace note works there.

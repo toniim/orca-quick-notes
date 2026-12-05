@@ -97,7 +97,32 @@
       : ''
   }
 
-  var api = { onEnter: onEnter, onTab: onTab, applyEdit: applyEdit, plainJson: plainJson, tabsNotice: tabsNotice }
+  // The user counts as typing while the editor has focus and a key went down in the last 2 s.
+  var TYPING_MS = 2000
+  function isTyping(editorFocused, lastKeyAt, now) {
+    return !!editorFocused && typeof lastKeyAt === 'number' && now - lastKeyAt < TYPING_MS
+  }
+
+  // Whether the open note should follow the tab Orca reports as active. Returns 'switch', 'defer'
+  // (the user is typing: ask again on blur or after 2 s idle, with the latest id) or 'ignore'
+  // (no id, an id that is not one of the payload's terminals, or the tab is already open).
+  function followDecision(activeId, terminalIds, currentId, typing) {
+    if (typeof activeId !== 'string' || !activeId) return 'ignore'
+    if (!Array.isArray(terminalIds) || terminalIds.indexOf(activeId) < 0) return 'ignore'
+    if (activeId === currentId) return 'ignore'
+    return typing ? 'defer' : 'switch'
+  }
+
+  var api = {
+    onEnter: onEnter,
+    onTab: onTab,
+    applyEdit: applyEdit,
+    plainJson: plainJson,
+    tabsNotice: tabsNotice,
+    isTyping: isTyping,
+    followDecision: followDecision,
+    TYPING_MS: TYPING_MS
+  }
   if (typeof module === 'object' && module.exports) module.exports = api
   else root.QNEditor = api
 })(typeof window !== 'undefined' ? window : globalThis)

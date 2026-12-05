@@ -291,3 +291,25 @@ test('scope.list marks an empty orphan so the panel can offer the clean up', asy
   assert.deepEqual(r.orphans.map((o) => [o.terminalId, o.empty]).sort(), [['t-gone', true], ['t-gone2', false]])
   await w.deactivate()
 })
+
+// ---- opening a tab note from the panel ----------------------------------------------------------
+
+test('tab.open: focuses the tab and answers with its note', async () => {
+  const w = await mount({ 'note:identity:w1:term:t-agent': { text: 'plan', updatedAt: 1 } })
+  const r = await w.request('tab.open', tab('t-agent'))
+  assert.deepEqual(w.host.callsOf('terminal.focus'), [{ terminalId: 't-agent' }])
+  assert.equal(r.note.text, 'plan')
+  assert.equal(r.focused, true)
+  assert.equal(w.host.callsOf('terminal.sendText').length, 0)
+  await w.deactivate()
+})
+
+test('tab.open: a failed focus still returns the note', async () => {
+  const w = await mount({ 'note:identity:w1:term:t-agent': { text: 'plan', updatedAt: 1 } }, {
+    'terminal.focus': hostError('action_failed', 'no such terminal')
+  })
+  const r = await w.request('tab.open', tab('t-agent'))
+  assert.equal(r.note.text, 'plan')
+  assert.equal(r.focused, false)
+  await w.deactivate()
+})

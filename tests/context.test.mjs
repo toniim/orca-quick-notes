@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { hostError, mockHost, mountWorker } from 'orca/testing'
 import editor from '../panel/editor-helpers.js'
 import * as main from '../src/worker.ts'
-import { workspaceKeyOf } from '../src/store.ts'
+import { activeTerminalOf, workspaceKeyOf } from '../src/store.ts'
 
 const RAW = '/home/someone/code/remote-project::feature'
 const TERMINALS = [
@@ -189,4 +189,13 @@ test('panel: tabsNotice gives the line for remote-host only', () => {
   assert.equal(editor.tabsNotice(undefined), '')
   assert.equal(editor.tabsNotice(null), '')
   assert.equal(editor.tabsNotice('other'), '')
+})
+
+test('activeTerminalOf: an id that is one of the terminals is kept; absent, unknown or malformed gives null', () => {
+  assert.equal(activeTerminalOf({ terminals: TERMINALS, activeTerminalId: 't-agent' }), 't-agent')
+  assert.equal(activeTerminalOf({ terminals: TERMINALS }), null)
+  assert.equal(activeTerminalOf({ terminals: TERMINALS, activeTerminalId: 'gone' }), null)
+  assert.equal(activeTerminalOf({ terminals: TERMINALS, activeTerminalId: 5 }), null)
+  assert.equal(activeTerminalOf({ activeTerminalId: 't-agent' }), null)
+  assert.equal(activeTerminalOf(null), null)
 })

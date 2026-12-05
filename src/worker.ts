@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import type { OrcaWorkerApi } from 'orca/worker'
 import {
   NoteError,
+  activeTerminalOf,
   buildScopeList,
   cleanEmpty,
   deleteNote,
@@ -59,7 +60,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   // The focused workspace, as the worker sees it. Orca gives panels no id for a workspace without
   // an identity (the raw id embeds its path), so the worker owns the context: the panel gets a
   // workspace key and a label, and the worker keeps the key -> real id pair of the current focus.
-  type Focus = { key: string; realId: string | null; label: string; terminals: TerminalRef[] }
+  type Focus = { key: string; realId: string | null; label: string; terminals: TerminalRef[]; activeTerminalId: string | null }
   let focus: Focus | null = null
 
   async function readFocus(): Promise<Focus | null> {
@@ -70,11 +71,14 @@ export default function activate(orca: OrcaWorkerApi): void {
         focus = null
         return null
       }
+      const terminals: TerminalRef[] = Array.isArray(ctx.terminals) ? ctx.terminals : []
       focus = {
         key,
         realId: typeof ctx.workspaceId === 'string' && ctx.workspaceId ? ctx.workspaceId : null,
         label: str(ctx.displayName) ?? str(ctx.branch) ?? 'Workspace',
-        terminals: Array.isArray(ctx.terminals) ? ctx.terminals : []
+        terminals,
+        // Newer hosts may send the tab the user is looking at; older ones do not.
+        activeTerminalId: activeTerminalOf(ctx)
       }
       return focus
     } catch (e) {
@@ -157,11 +161,32 @@ export default function activate(orca: OrcaWorkerApi): void {
       return { workspaceKey: null, label: 'Global note' }
     }
     const tabsUnavailable = await tabsUnavailableOf(f)
-    return { workspaceKey: f.key, label: f.label, terminals: f.terminals, ...(tabsUnavailable ? { tabsUnavailable } : {}) }
+    return {
+      workspaceKey: f.key,
+      label: f.label,
+      terminals: f.terminals,
+      ...(f.activeTerminalId ? { activeTerminalId: f.activeTerminalId } : {}),
+      ...(tabsUnavailable ? { tabsUnavailable } : {})
+    }
   })
 
   // From here on, `workspaceId` in a panel request carries the workspace key.
   orca.panels.handle('notes.get', (input) => getNote(storage, scopeOf(input)))
+
+  // The user clicked a tab note: show that tab in Orca, then answer with the note. A failed
+  // focus never blocks opening the note.
+  orca.panels.handle('tab.open', async (input) => {
+    const scope = scopeOf(input)
+    const terminalId = scope.terminalId
+    if (!terminalId) throw new NoteError('no_target', 'terminalId is required')
+    let focused = false
+    try {
+      focused = (await orca.host.call('terminal.focus', { terminalId })).focused !== false
+    } catch (e) {
+      orca.log(`terminal.focus failed: ${(e as Error).message}`)
+    }
+    return { ...(await getNote(storage, scope)), focused }
+  })
 
   orca.panels.handle('notes.set', (input) => {
     const o = asObj(input)
