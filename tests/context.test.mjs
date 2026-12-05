@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mockHost, mountWorker } from 'orca/testing'
+import { hostError, mockHost, mountWorker } from 'orca/testing'
+import editor from '../panel/editor-helpers.js'
 import * as main from '../src/worker.ts'
 import { workspaceKeyOf } from '../src/store.ts'
 
@@ -115,4 +116,77 @@ test('notes saved under an identity id by 1.0.0 are still read and listed', asyn
   const r = await w.request('scope.list', { workspaceId: key })
   assert.equal(r.workspace.hasNote, true)
   await w.deactivate()
+})
+
+// ---- tabs of a workspace on a paired server ----------------------------------------------------
+
+const notFound = () => {
+  throw hostError('action_failed', 'no workspace has this id')
+}
+
+test('context.get: no terminals and agents.list "no workspace has this id" marks the tabs as unavailable (remote-host)', async () => {
+  const w = await mount(ctxOf('identity:remote', { terminals: [] }), {}, { 'agents.list': notFound })
+  const r = await w.request('context.get')
+  assert.equal(r.tabsUnavailable, 'remote-host')
+  assert.equal(r.workspaceKey, 'identity:remote')
+  await w.deactivate()
+})
+
+test('context.get: a raw selector_not_found code is accepted as the same state', async () => {
+  const w = await mount(ctxOf('identity:remote', { terminals: [] }), {}, {
+    'agents.list': () => {
+      throw hostError('selector_not_found', 'no workspace has this id')
+    }
+  })
+  assert.equal((await w.request('context.get')).tabsUnavailable, 'remote-host')
+  await w.deactivate()
+})
+
+test('context.get: an empty local workspace is not marked; neither is any other error, including another action_failed', async () => {
+  let w = await mount(ctxOf('identity:local', { terminals: [] }), {}, {
+    'agents.list': () => {
+      throw hostError('action_failed', 'something else broke')
+    }
+  })
+  assert.equal('tabsUnavailable' in (await w.request('context.get')), false)
+  await w.deactivate()
+
+  w = await mount(ctxOf('identity:local', { terminals: [] }))
+  assert.equal('tabsUnavailable' in (await w.request('context.get')), false)
+  await w.deactivate()
+
+  w = await mount(ctxOf('identity:local', { terminals: [] }), {}, {
+    'agents.list': () => {
+      throw hostError('unavailable', 'no window')
+    }
+  })
+  assert.equal('tabsUnavailable' in (await w.request('context.get')), false)
+  await w.deactivate()
+})
+
+test('context.get: the state is cleared when focus moves to a workspace with tabs, and the probe runs once per focus', async () => {
+  let ctx = ctxOf('identity:remote', { terminals: [] })
+  const w = await mount(null, {}, { 'workspace.readContext': () => ctx, 'agents.list': notFound })
+  await w.request('context.get')
+  await w.request('context.get')
+  await w.request('scope.list', { workspaceId: 'identity:remote' })
+  assert.equal(w.host.callsOf('agents.list').length, 1)
+  assert.equal(w.logs.some((l) => /agents\.list failed/.test(l)), false)
+
+  ctx = ctxOf('identity:local')
+  assert.equal('tabsUnavailable' in (await w.request('context.get')), false)
+
+  ctx = ctxOf('identity:remote', { terminals: [] })
+  assert.equal((await w.request('context.get')).tabsUnavailable, 'remote-host')
+  await w.deactivate()
+})
+
+test('panel: tabsNotice gives the line for remote-host only', () => {
+  assert.equal(
+    editor.tabsNotice('remote-host'),
+    'Tabs of workspaces on a paired Orca server are not visible to plugins yet. The workspace note works.'
+  )
+  assert.equal(editor.tabsNotice(undefined), '')
+  assert.equal(editor.tabsNotice(null), '')
+  assert.equal(editor.tabsNotice('other'), '')
 })

@@ -108,23 +108,56 @@ export default function activate(orca: OrcaWorkerApi): void {
     }
   }
 
+  // A workspace hosted by a paired Orca server is unknown to this Orca's runtime: its context has
+  // no terminals and agents.list answers "no workspace has this id". Known per focus key, so the probe and
+  // its log line do not repeat on every poll. Cleared when tabs show up or the focus moves.
+  let remoteHost: { key: string; remote: boolean } | null = null
+  // Orca maps the runtime's selector_not_found to action_failed + this message before the plugin sees it;
+  // the raw code is accepted as well in case a host passes it through.
+  const isNotFound = (e: unknown): boolean => {
+    const err = e as { code?: string; message?: string } | null
+    return err?.code === 'selector_not_found' || (err?.code === 'action_failed' && err.message === 'no workspace has this id')
+  }
+
   async function agentsOf(key: string): Promise<AgentRef[]> {
+    if (remoteHost?.key === key && remoteHost.remote) return []
     const realId = await realIdOf(key)
     if (!realId) return []
     try {
       return (await orca.host.call('agents.list', { workspaceId: realId })).agents
     } catch (e) {
-      orca.log(`agents.list failed: ${(e as Error).message}`)
+      if (!isNotFound(e)) orca.log(`agents.list failed: ${(e as Error).message}`)
       return []
     }
+  }
+
+  async function tabsUnavailableOf(f: Focus): Promise<'remote-host' | null> {
+    if (f.terminals.length > 0 || !f.realId) {
+      remoteHost = null
+      return null
+    }
+    if (remoteHost?.key !== f.key) {
+      try {
+        await orca.host.call('agents.list', { workspaceId: f.realId })
+        remoteHost = { key: f.key, remote: false }
+      } catch (e) {
+        if (isNotFound(e)) remoteHost = { key: f.key, remote: true }
+        else orca.log(`agents.list failed: ${(e as Error).message}`)
+      }
+    }
+    return remoteHost?.key === f.key && remoteHost.remote ? 'remote-host' : null
   }
 
   // What the panel reads on start and after every workspace.changed: the key that names the
   // focused workspace in every other call, its label, and its terminals. Never the raw id.
   orca.panels.handle('context.get', async () => {
     const f = await readFocus()
-    if (!f) return { workspaceKey: null, label: 'Global note' }
-    return { workspaceKey: f.key, label: f.label, terminals: f.terminals }
+    if (!f) {
+      remoteHost = null
+      return { workspaceKey: null, label: 'Global note' }
+    }
+    const tabsUnavailable = await tabsUnavailableOf(f)
+    return { workspaceKey: f.key, label: f.label, terminals: f.terminals, ...(tabsUnavailable ? { tabsUnavailable } : {}) }
   })
 
   // From here on, `workspaceId` in a panel request carries the workspace key.

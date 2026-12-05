@@ -90,7 +90,14 @@
     return input === undefined ? undefined : JSON.parse(JSON.stringify(input))
   }
 
-  var api = { onEnter: onEnter, onTab: onTab, applyEdit: applyEdit, plainJson: plainJson }
+  // The line shown where the tab list would be, for a workspace whose tabs this Orca cannot read.
+  function tabsNotice(tabsUnavailable) {
+    return tabsUnavailable === 'remote-host'
+      ? 'Tabs of workspaces on a paired Orca server are not visible to plugins yet. The workspace note works.'
+      : ''
+  }
+
+  var api = { onEnter: onEnter, onTab: onTab, applyEdit: applyEdit, plainJson: plainJson, tabsNotice: tabsNotice }
   if (typeof module === 'object' && module.exports) module.exports = api
   else root.QNEditor = api
 })(typeof window !== 'undefined' ? window : globalThis)

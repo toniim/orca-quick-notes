@@ -1,6 +1,6 @@
 # Quick Notes for Orca
 
-A Markdown scratch pad in Orca's right sidebar. Keep a note for each terminal tab, review the plan your agent printed, then put the note (or a selection) into that tab's prompt with one key.
+A Markdown scratch pad in Orca's right sidebar. Keep a note for each terminal tab and one for the workspace. Review the plan your agent printed, then put the note (or a selection) into that tab's prompt with one key.
 
 ![Quick Notes: a tab note in Edit and Preview, and the Insert & send menu](media/cover.png)
 
@@ -45,6 +45,7 @@ Then open the **Quick Notes** icon in the right sidebar, or press `Mod+Alt+J`.
 ## Limits
 
 - Insert only works for terminals of the workspace that is focused in Orca. Switch to the workspace first.
+- Tabs of a workspace hosted on a paired Orca server are not visible to plugins yet. For such a workspace the panel shows a note about it, and the workspace note still works.
 - `Mod+Alt+J` opens the panel but cannot put the cursor in the editor. Click the editor to type.
 - A note that starts with `!` gets a space in front, because `!` at the start of an agent prompt switches it to shell mode.
 - Claude Code folds long pasted text into a short placeholder itself. The text is still in the prompt.

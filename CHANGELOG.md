@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2
+
+- The panel now says when the tabs of a workspace cannot be listed, which is the case for workspaces on a paired Orca server. The workspace note works there.
+- The plugin description now says notes are per terminal tab plus a workspace note.
+
 ## 1.0.1
 
 - Tab notes now work in workspaces without a repository identity, such as a workspace on a remote host. Before, the panel showed only "Global note" there.

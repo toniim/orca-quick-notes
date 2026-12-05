@@ -221,7 +221,11 @@
     var id = ctx && ctx.workspaceId ? ctx.workspaceId : null
     var label = ctx ? (ctx.displayName || ctx.branch || 'Workspace') : 'Global note'
     focused.label = label
+    var notice = ctx ? Ed.tabsNotice(ctx.tabsUnavailable) : ''
+    var noticeChanged = notice !== focused.notice
+    focused.notice = notice
     if (id === cur.workspaceId && cur.seq > 0) {
+      if (noticeChanged) renderScopes()
       if (cur.terminalId === null && label !== cur.label) { cur.label = label; paintScopeName() }
       scheduleRefresh()
       return
@@ -352,7 +356,8 @@
       scopesEl.appendChild(section('Tabs', plain.length))
       plain.forEach(function (t) { scopesEl.appendChild(tabRow(t)) })
     }
-    if (!scopes.terminalsKnown) scopesEl.appendChild(el('div', 'hint', 'Tabs unavailable right now'))
+    if (focused.notice) scopesEl.appendChild(el('div', 'hint', focused.notice))
+    else if (!scopes.terminalsKnown) scopesEl.appendChild(el('div', 'hint', 'Tabs unavailable right now'))
     if (scopes.orphans.length) {
       scopesEl.appendChild(section('Orphaned', scopes.orphans.length))
       var empties = scopes.orphans.filter(function (o) { return o.empty }).length
@@ -709,7 +714,7 @@
     var seq = ++readSeq
     return request('context.get').then(function (r) {
       if (seq !== readSeq) return
-      boot(r && r.workspaceKey ? { workspaceId: r.workspaceKey, displayName: r.label } : null)
+      boot(r && r.workspaceKey ? { workspaceId: r.workspaceKey, displayName: r.label, tabsUnavailable: r.tabsUnavailable } : null)
     }, function () {
       if (seq === readSeq && first) boot(null)
     })
