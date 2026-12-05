@@ -5,7 +5,7 @@ import * as main from '../src/worker.ts'
 import { insertText, sendError } from '../src/store.ts'
 
 const CTX = {
-  workspaceId: 'w1',
+  workspaceId: 'identity:w1',
   branch: 'main',
   displayName: 'Work',
   terminals: [
@@ -35,7 +35,7 @@ async function mount(storage = {}, results = {}) {
 }
 const code = (c) => (e) => e.code === c
 const sent = (w) => w.host.callsOf('terminal.sendText')
-const tab = (id) => ({ workspaceId: 'w1', terminalId: id })
+const tab = (id) => ({ workspaceId: 'identity:w1', terminalId: id })
 
 // ---- the text that is sent --------------------------------------------------------------------
 
@@ -66,8 +66,8 @@ test('insertText: a first "!" gets one leading space, nothing else does', () => 
 // ---- the insert handler -----------------------------------------------------------------------
 
 test('insert: a tab note goes raw to its own tab, no Enter, then focuses it', async () => {
-  const w = await mount({ 'note:w1:term:t-agent': { text: '# Plan\n- a\n', updatedAt: 1 } })
-  const r = await w.request('insert', { workspaceId: 'w1', scope: tab('t-agent'), submit: false })
+  const w = await mount({ 'note:identity:w1:term:t-agent': { text: '# Plan\n- a\n', updatedAt: 1 } })
+  const r = await w.request('insert', { workspaceId: 'identity:w1', scope: tab('t-agent'), submit: false })
   assert.deepEqual(sent(w), [{ terminalId: 't-agent', text: '# Plan\n- a', enter: false }])
   assert.deepEqual(w.host.callsOf('terminal.focus'), [{ terminalId: 't-agent' }])
   assert.deepEqual([r.accepted, r.terminalTitle, r.submitted], [true, 'claude', false])
@@ -76,29 +76,29 @@ test('insert: a tab note goes raw to its own tab, no Enter, then focuses it', as
 })
 
 test('insert: submit true sets enter, and a selection replaces the note text', async () => {
-  const w = await mount({ 'note:w1:term:t-plain': { text: 'whole note', updatedAt: 1 } })
-  const r = await w.request('insert', { workspaceId: 'w1', scope: tab('t-plain'), selection: 'whole', submit: true })
+  const w = await mount({ 'note:identity:w1:term:t-plain': { text: 'whole note', updatedAt: 1 } })
+  const r = await w.request('insert', { workspaceId: 'identity:w1', scope: tab('t-plain'), selection: 'whole', submit: true })
   assert.deepEqual(sent(w), [{ terminalId: 't-plain', text: 'whole', enter: true }])
   assert.equal(r.submitted, true)
   await w.deactivate()
 })
 
 test('insert: a "!" note arrives with the leading space', async () => {
-  const w = await mount({ 'note:w1:term:t-plain': { text: '!ls', updatedAt: 1 } })
-  await w.request('insert', { workspaceId: 'w1', scope: tab('t-plain') })
+  const w = await mount({ 'note:identity:w1:term:t-plain': { text: '!ls', updatedAt: 1 } })
+  await w.request('insert', { workspaceId: 'identity:w1', scope: tab('t-plain') })
   assert.equal(sent(w)[0].text, ' !ls')
   await w.deactivate()
 })
 
 test('insert: the workspace note goes to its send-to, else the last used tab, else the only agent', async () => {
-  const ws = { 'note:w1:ws': { text: 'ws note', updatedAt: 1 } }
-  const input = { workspaceId: 'w1', scope: { workspaceId: 'w1' } }
-  let w = await mount({ ...ws, 'sendTo:w1': { terminalId: 't-agent2' }, 'lastTarget:w1': { terminalId: 't-plain' } })
+  const ws = { 'note:identity:w1:ws': { text: 'ws note', updatedAt: 1 } }
+  const input = { workspaceId: 'identity:w1', scope: { workspaceId: 'identity:w1' } }
+  let w = await mount({ ...ws, 'sendTo:identity:w1': { terminalId: 't-agent2' }, 'lastTarget:identity:w1': { terminalId: 't-plain' } })
   await w.request('insert', input)
   assert.equal(sent(w)[0].terminalId, 't-agent2') // send-to beats last used
   await w.deactivate()
 
-  w = await mount({ ...ws, 'lastTarget:w1': { terminalId: 't-plain' } })
+  w = await mount({ ...ws, 'lastTarget:identity:w1': { terminalId: 't-plain' } })
   await w.request('insert', input)
   assert.equal(sent(w)[0].terminalId, 't-plain')
   await w.deactivate()
@@ -111,11 +111,11 @@ test('insert: the workspace note goes to its send-to, else the last used tab, el
 
 test('insert: a send-to that no longer exists is skipped', async () => {
   const w = await mount({
-    'note:w1:ws': { text: 'x', updatedAt: 1 },
-    'sendTo:w1': { terminalId: 'gone' },
-    'lastTarget:w1': { terminalId: 't-plain' }
+    'note:identity:w1:ws': { text: 'x', updatedAt: 1 },
+    'sendTo:identity:w1': { terminalId: 'gone' },
+    'lastTarget:identity:w1': { terminalId: 't-plain' }
   })
-  await w.request('insert', { workspaceId: 'w1', scope: { workspaceId: 'w1' } })
+  await w.request('insert', { workspaceId: 'identity:w1', scope: { workspaceId: 'identity:w1' } })
   assert.equal(sent(w)[0].terminalId, 't-plain')
   await w.deactivate()
 })
@@ -123,65 +123,65 @@ test('insert: a send-to that no longer exists is skipped', async () => {
 // ---- errors -----------------------------------------------------------------------------------
 
 test('insert: an empty note or a blank selection is `empty` and sends nothing', async () => {
-  const w = await mount({ 'note:w1:term:t-plain': { text: 'text', updatedAt: 1 } })
-  await assert.rejects(w.request('insert', { workspaceId: 'w1', scope: tab('t-agent') }), code('empty'))
-  await assert.rejects(w.request('insert', { workspaceId: 'w1', scope: tab('t-plain'), selection: ' \n' }), code('empty'))
+  const w = await mount({ 'note:identity:w1:term:t-plain': { text: 'text', updatedAt: 1 } })
+  await assert.rejects(w.request('insert', { workspaceId: 'identity:w1', scope: tab('t-agent') }), code('empty'))
+  await assert.rejects(w.request('insert', { workspaceId: 'identity:w1', scope: tab('t-plain'), selection: ' \n' }), code('empty'))
   assert.deepEqual(sent(w), [])
   await w.deactivate()
 })
 
 test('insert: another workspace is focused -> not_focused_workspace; nothing is sent or focused', async () => {
   const w = await mount(
-    { 'note:w2:ws': { text: 'x', updatedAt: 1 }, 'sendTo:w2': { terminalId: 'tx' } },
+    { 'note:identity:w2:ws': { text: 'x', updatedAt: 1 }, 'sendTo:identity:w2': { terminalId: 'tx' } },
     { 'terminal.list': { terminals: [{ id: 'tx' }], truncated: false } }
   )
-  await assert.rejects(w.request('insert', { workspaceId: 'w2', scope: { workspaceId: 'w2' } }), code('not_focused_workspace'))
+  await assert.rejects(w.request('insert', { workspaceId: 'identity:w2', scope: { workspaceId: 'identity:w2' } }), code('not_focused_workspace'))
   assert.deepEqual(sent(w), [])
   assert.deepEqual(w.host.callsOf('terminal.focus'), [])
   await w.deactivate()
 })
 
 test('insert: no workspace focused -> not_focused_workspace; no workspace id at all -> no_target', async () => {
-  const w = await mount({ 'note:w1:ws': { text: 'x', updatedAt: 1 } }, { 'workspace.readContext': null })
-  await assert.rejects(w.request('insert', { workspaceId: 'w1', scope: { workspaceId: 'w1' } }), code('not_focused_workspace'))
+  const w = await mount({ 'note:identity:w1:ws': { text: 'x', updatedAt: 1 } }, { 'workspace.readContext': null })
+  await assert.rejects(w.request('insert', { workspaceId: 'identity:w1', scope: { workspaceId: 'identity:w1' } }), code('not_focused_workspace'))
   await assert.rejects(w.request('insert', { scope: {} }), code('no_target'))
   await w.deactivate()
 })
 
 test('insert: the host refusing a send outside the active worktree maps to not_focused_workspace', async () => {
   const w = await mount(
-    { 'note:w1:term:t-plain': { text: 'x', updatedAt: 1 } },
+    { 'note:identity:w1:term:t-plain': { text: 'x', updatedAt: 1 } },
     {
       'terminal.sendText': () => {
         throw hostError('action_failed', 'terminal is outside the active worktree')
       }
     }
   )
-  await assert.rejects(w.request('insert', { workspaceId: 'w1', scope: tab('t-plain') }), code('not_focused_workspace'))
+  await assert.rejects(w.request('insert', { workspaceId: 'identity:w1', scope: tab('t-plain') }), code('not_focused_workspace'))
   assert.deepEqual(w.host.callsOf('terminal.focus'), [])
   await w.deactivate()
 })
 
 test('insert: the workspace note with nothing chosen and two agents -> no_target', async () => {
-  const w = await mount({ 'note:w1:ws': { text: 'x', updatedAt: 1 } })
-  await assert.rejects(w.request('insert', { workspaceId: 'w1', scope: { workspaceId: 'w1' } }), code('no_target'))
+  const w = await mount({ 'note:identity:w1:ws': { text: 'x', updatedAt: 1 } })
+  await assert.rejects(w.request('insert', { workspaceId: 'identity:w1', scope: { workspaceId: 'identity:w1' } }), code('no_target'))
   assert.deepEqual(sent(w), [])
   await w.deactivate()
 })
 
 test('insert: a tab note whose tab is closed -> target_gone, never sent to another terminal', async () => {
   const w = await mount({
-    'note:w1:term:t-closed': { text: 'x', updatedAt: 1 },
-    'lastTarget:w1': { terminalId: 't-plain' }
+    'note:identity:w1:term:t-closed': { text: 'x', updatedAt: 1 },
+    'lastTarget:identity:w1': { terminalId: 't-plain' }
   })
-  await assert.rejects(w.request('insert', { workspaceId: 'w1', scope: tab('t-closed') }), code('target_gone'))
+  await assert.rejects(w.request('insert', { workspaceId: 'identity:w1', scope: tab('t-closed') }), code('target_gone'))
   assert.deepEqual(sent(w), [])
   await w.deactivate()
 })
 
 test('insert: a terminal.send hook refusal is `denied` and carries the reason', async () => {
   const w = await mount(
-    { 'note:w1:term:t-plain': { text: 'x', updatedAt: 1 } },
+    { 'note:identity:w1:term:t-plain': { text: 'x', updatedAt: 1 } },
     {
       'terminal.sendText': () => {
         throw hostError('not_permitted', 'blocked by policy plugin')
@@ -189,29 +189,29 @@ test('insert: a terminal.send hook refusal is `denied` and carries the reason', 
     }
   )
   await assert.rejects(
-    w.request('insert', { workspaceId: 'w1', scope: tab('t-plain') }),
+    w.request('insert', { workspaceId: 'identity:w1', scope: tab('t-plain') }),
     (e) => e.code === 'denied' && /blocked by policy plugin/.test(e.message)
   )
   await w.deactivate()
 })
 
 test('insert: accepted false is `denied` and does not focus', async () => {
-  const w = await mount({ 'note:w1:term:t-plain': { text: 'x', updatedAt: 1 } }, { 'terminal.sendText': { accepted: false } })
-  await assert.rejects(w.request('insert', { workspaceId: 'w1', scope: tab('t-plain') }), code('denied'))
+  const w = await mount({ 'note:identity:w1:term:t-plain': { text: 'x', updatedAt: 1 } }, { 'terminal.sendText': { accepted: false } })
+  await assert.rejects(w.request('insert', { workspaceId: 'identity:w1', scope: tab('t-plain') }), code('denied'))
   assert.deepEqual(w.host.callsOf('terminal.focus'), [])
   await w.deactivate()
 })
 
 test('insert: a failed focus does not fail the insert', async () => {
   const w = await mount(
-    { 'note:w1:term:t-plain': { text: 'x', updatedAt: 1 } },
+    { 'note:identity:w1:term:t-plain': { text: 'x', updatedAt: 1 } },
     {
       'terminal.focus': () => {
         throw hostError('unavailable', 'no window')
       }
     }
   )
-  const r = await w.request('insert', { workspaceId: 'w1', scope: tab('t-plain') })
+  const r = await w.request('insert', { workspaceId: 'identity:w1', scope: tab('t-plain') })
   assert.equal(r.accepted, true)
   await w.deactivate()
 })
@@ -226,68 +226,68 @@ test('sendError: unknown failures are rethrown as they are; a missing terminal i
 
 test('last used tab and the workspace note send-to are separate keys that never move each other', async () => {
   const w = await mount({})
-  await w.request('target.set', { workspaceId: 'w1', terminalId: 't-agent', target: 't-agent' }) // picking a tab
+  await w.request('target.set', { workspaceId: 'identity:w1', terminalId: 't-agent', target: 't-agent' }) // picking a tab
   let s = w.host.data().storage
-  assert.deepEqual(s['lastTarget:w1'], { terminalId: 't-agent' })
-  assert.equal(s['sendTo:w1'], undefined)
-  await w.request('target.set', { workspaceId: 'w1', terminalId: null, target: 't-agent2' }) // picking a send-to
+  assert.deepEqual(s['lastTarget:identity:w1'], { terminalId: 't-agent' })
+  assert.equal(s['sendTo:identity:w1'], undefined)
+  await w.request('target.set', { workspaceId: 'identity:w1', terminalId: null, target: 't-agent2' }) // picking a send-to
   s = w.host.data().storage
-  assert.deepEqual(s['sendTo:w1'], { terminalId: 't-agent2' })
-  assert.deepEqual(s['lastTarget:w1'], { terminalId: 't-agent' }) // unchanged
-  const r = await w.request('scope.list', { workspaceId: 'w1' })
+  assert.deepEqual(s['sendTo:identity:w1'], { terminalId: 't-agent2' })
+  assert.deepEqual(s['lastTarget:identity:w1'], { terminalId: 't-agent' }) // unchanged
+  const r = await w.request('scope.list', { workspaceId: 'identity:w1' })
   assert.equal(r.defaultTab, 't-agent') // the panel still opens on the last used tab
   assert.equal(r.target, 't-agent2') // the workspace note sends to its own pick
   await w.deactivate()
 })
 
 test('the send-to survives deleting the (empty) workspace note', async () => {
-  const w = await mount({ 'note:w1:ws': { text: 'x', updatedAt: 1 } })
-  await w.request('target.set', { workspaceId: 'w1', terminalId: null, target: 't-agent2' })
-  await w.request('notes.set', { workspaceId: 'w1', text: '' })
+  const w = await mount({ 'note:identity:w1:ws': { text: 'x', updatedAt: 1 } })
+  await w.request('target.set', { workspaceId: 'identity:w1', terminalId: null, target: 't-agent2' })
+  await w.request('notes.set', { workspaceId: 'identity:w1', text: '' })
   const s = w.host.data().storage
-  assert.equal(s['note:w1:ws'], undefined)
-  assert.deepEqual(s['sendTo:w1'], { terminalId: 't-agent2' })
+  assert.equal(s['note:identity:w1:ws'], undefined)
+  assert.deepEqual(s['sendTo:identity:w1'], { terminalId: 't-agent2' })
   await w.deactivate()
 })
 
 test('saving empty or blank text deletes the key; saving text again recreates it', async () => {
-  const w = await mount({ 'note:w1:term:t-plain': { text: 'a', updatedAt: 1, terminalTitle: 'zsh' } })
-  const r = await w.request('notes.set', { workspaceId: 'w1', terminalId: 't-plain', text: ' \n ' })
-  assert.deepEqual([r.key, r.deleted], ['note:w1:term:t-plain', true])
-  assert.equal(w.host.data().storage['note:w1:term:t-plain'], undefined)
-  assert.equal((await w.request('notes.get', { workspaceId: 'w1', terminalId: 't-plain' })).note, null)
-  await w.request('notes.set', { workspaceId: 'w1', terminalId: 't-plain', text: 'back' })
-  assert.equal(w.host.data().storage['note:w1:term:t-plain'].text, 'back')
+  const w = await mount({ 'note:identity:w1:term:t-plain': { text: 'a', updatedAt: 1, terminalTitle: 'zsh' } })
+  const r = await w.request('notes.set', { workspaceId: 'identity:w1', terminalId: 't-plain', text: ' \n ' })
+  assert.deepEqual([r.key, r.deleted], ['note:identity:w1:term:t-plain', true])
+  assert.equal(w.host.data().storage['note:identity:w1:term:t-plain'], undefined)
+  assert.equal((await w.request('notes.get', { workspaceId: 'identity:w1', terminalId: 't-plain' })).note, null)
+  await w.request('notes.set', { workspaceId: 'identity:w1', terminalId: 't-plain', text: 'back' })
+  assert.equal(w.host.data().storage['note:identity:w1:term:t-plain'].text, 'back')
   await w.deactivate()
 })
 
 test('saving empty text for a note that was never stored stores nothing', async () => {
   const w = await mount({})
-  await w.request('notes.set', { workspaceId: 'w1', text: '' })
+  await w.request('notes.set', { workspaceId: 'identity:w1', text: '' })
   assert.deepEqual(w.host.data().storage, {})
   await w.deactivate()
 })
 
 test('cleanEmpty removes blank notes of one workspace and leaves the rest', async () => {
   const w = await mount({
-    'note:w1:term:t-gone': { text: '  ', updatedAt: 1 },
-    'note:w1:ws': { text: '', updatedAt: 2 },
-    'note:w1:term:t-plain': { text: 'keep', updatedAt: 3 },
-    'note:w2:term:t-gone': { text: '', updatedAt: 4 },
-    'sendTo:w1': { terminalId: 't-plain' }
+    'note:identity:w1:term:t-gone': { text: '  ', updatedAt: 1 },
+    'note:identity:w1:ws': { text: '', updatedAt: 2 },
+    'note:identity:w1:term:t-plain': { text: 'keep', updatedAt: 3 },
+    'note:identity:w2:term:t-gone': { text: '', updatedAt: 4 },
+    'sendTo:identity:w1': { terminalId: 't-plain' }
   })
-  assert.deepEqual(await w.request('notes.cleanEmpty', { workspaceId: 'w1' }), { deleted: 2 })
-  assert.deepEqual(Object.keys(w.host.data().storage).sort(), ['note:w1:term:t-plain', 'note:w2:term:t-gone', 'sendTo:w1'])
+  assert.deepEqual(await w.request('notes.cleanEmpty', { workspaceId: 'identity:w1' }), { deleted: 2 })
+  assert.deepEqual(Object.keys(w.host.data().storage).sort(), ['note:identity:w1:term:t-plain', 'note:identity:w2:term:t-gone', 'sendTo:identity:w1'])
   await assert.rejects(w.request('notes.cleanEmpty', {}), code('invalid_params'))
   await w.deactivate()
 })
 
 test('scope.list marks an empty orphan so the panel can offer the clean up', async () => {
   const w = await mount({
-    'note:w1:term:t-gone': { text: '', updatedAt: 1 },
-    'note:w1:term:t-gone2': { text: 'real', updatedAt: 2 }
+    'note:identity:w1:term:t-gone': { text: '', updatedAt: 1 },
+    'note:identity:w1:term:t-gone2': { text: 'real', updatedAt: 2 }
   })
-  const r = await w.request('scope.list', { workspaceId: 'w1' })
+  const r = await w.request('scope.list', { workspaceId: 'identity:w1' })
   assert.deepEqual(r.orphans.map((o) => [o.terminalId, o.empty]).sort(), [['t-gone', true], ['t-gone2', false]])
   await w.deactivate()
 })

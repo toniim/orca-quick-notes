@@ -14,7 +14,8 @@ import {
   sendError,
   sendToKey,
   setNote,
-  setTarget
+  setTarget,
+  workspaceKeyOf
 } from './store.ts'
 import type { AgentRef, NoteScope, TerminalRef } from './store.ts'
 
@@ -55,18 +56,51 @@ function scopeOf(input: unknown, key?: string): NoteScope {
 export default function activate(orca: OrcaWorkerApi): void {
   const storage = orca.storage as unknown as Parameters<typeof getNote>[0]
 
+  // The focused workspace, as the worker sees it. Orca gives panels no id for a workspace without
+  // an identity (the raw id embeds its path), so the worker owns the context: the panel gets a
+  // workspace key and a label, and the worker keeps the key -> real id pair of the current focus.
+  type Focus = { key: string; realId: string | null; label: string; terminals: TerminalRef[] }
+  let focus: Focus | null = null
+
+  async function readFocus(): Promise<Focus | null> {
+    try {
+      const ctx = await orca.host.call('workspace.readContext')
+      const key = workspaceKeyOf(ctx)
+      if (!ctx || !key) {
+        focus = null
+        return null
+      }
+      focus = {
+        key,
+        realId: typeof ctx.workspaceId === 'string' && ctx.workspaceId ? ctx.workspaceId : null,
+        label: str(ctx.displayName) ?? str(ctx.branch) ?? 'Workspace',
+        terminals: Array.isArray(ctx.terminals) ? ctx.terminals : []
+      }
+      return focus
+    } catch (e) {
+      orca.log(`readContext failed: ${(e as Error).message}`)
+      return null
+    }
+  }
+
+  // identity: and folder: keys are the real id. Any other key only exists for the focused
+  // workspace; a stale key (focus moved on) resolves to null.
+  async function realIdOf(key: string): Promise<string | null> {
+    if (key.startsWith('identity:') || key.startsWith('folder:')) return key
+    const f = focus?.key === key ? focus : await readFocus()
+    return f && f.key === key ? f.realId : null
+  }
+
   // The terminals of a workspace: the focused one answers from its context, any other from
   // terminal.list. null when neither can be read (or the list is cut short), so the caller
   // never takes a failed read for "every tab is gone".
-  async function terminalsOf(workspaceId: string): Promise<TerminalRef[] | null> {
+  async function terminalsOf(key: string): Promise<TerminalRef[] | null> {
+    const f = await readFocus()
+    if (f && f.key === key) return f.terminals
+    const realId = await realIdOf(key)
+    if (!realId) return null
     try {
-      const ctx = await orca.host.call('workspace.readContext')
-      if (ctx && ctx.workspaceId === workspaceId) return ctx.terminals
-    } catch (e) {
-      orca.log(`readContext failed: ${(e as Error).message}`)
-    }
-    try {
-      const r = await orca.host.call('terminal.list', { workspaceId })
+      const r = await orca.host.call('terminal.list', { workspaceId: realId })
       return r.truncated ? null : r.terminals
     } catch (e) {
       orca.log(`terminal.list failed: ${(e as Error).message}`)
@@ -74,15 +108,26 @@ export default function activate(orca: OrcaWorkerApi): void {
     }
   }
 
-  async function agentsOf(workspaceId: string): Promise<AgentRef[]> {
+  async function agentsOf(key: string): Promise<AgentRef[]> {
+    const realId = await realIdOf(key)
+    if (!realId) return []
     try {
-      return (await orca.host.call('agents.list', { workspaceId })).agents
+      return (await orca.host.call('agents.list', { workspaceId: realId })).agents
     } catch (e) {
       orca.log(`agents.list failed: ${(e as Error).message}`)
       return []
     }
   }
 
+  // What the panel reads on start and after every workspace.changed: the key that names the
+  // focused workspace in every other call, its label, and its terminals. Never the raw id.
+  orca.panels.handle('context.get', async () => {
+    const f = await readFocus()
+    if (!f) return { workspaceKey: null, label: 'Global note' }
+    return { workspaceKey: f.key, label: f.label, terminals: f.terminals }
+  })
+
+  // From here on, `workspaceId` in a panel request carries the workspace key.
   orca.panels.handle('notes.get', (input) => getNote(storage, scopeOf(input)))
 
   orca.panels.handle('notes.set', (input) => {
@@ -136,13 +181,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     if (text === null) throw new NoteError('empty', 'Nothing to insert')
 
     // Orca refuses sends to a workspace that is not the focused one; say so before trying.
-    let focusedId: string | null = null
-    try {
-      focusedId = (await orca.host.call('workspace.readContext'))?.workspaceId ?? null
-    } catch (e) {
-      orca.log(`readContext failed: ${(e as Error).message}`)
-    }
-    if (focusedId !== workspaceId) {
+    if ((await readFocus())?.key !== workspaceId) {
       throw new NoteError('not_focused_workspace', 'Orca only sends to terminals of the workspace you are looking at')
     }
 

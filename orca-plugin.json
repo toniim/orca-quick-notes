@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "quick-notes",
   "name": "Quick Notes",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "execution": "trusted-worker",
   "description": "A Markdown scratch pad in Orca's right sidebar, one note per workspace, for reviewing the plans your agents print.",
   "license": "MIT",

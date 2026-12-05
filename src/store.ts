@@ -1,6 +1,8 @@
 // Note storage over the plugin's own key/value store. The worker owns it so terminal
 // insert can read notes without the panel.
 
+import { createHash } from 'node:crypto'
+
 export type Note = {
   text: string
   updatedAt: number
@@ -67,7 +69,26 @@ export function deriveTitle(text: string): string {
   return ''
 }
 
-export const isEmptyText = (text: string): boolean => text.trim().length === 0
+// The key that names a workspace in storage and in the panel. Orca's `identity:` and `folder:`
+// ids are stable and carry no path, so they are used as they are (notes saved by 1.0.0 keep
+// working). Any other id embeds the workspace path: only a short hash of it leaves the worker.
+// When Orca gives no id at all, the display name and branch stand in.
+export function workspaceKeyOf(ctx: { workspaceId?: unknown; displayName?: unknown; branch?: unknown } | null | undefined): string | null {
+  if (!ctx) return null
+  const id = typeof ctx.workspaceId === 'string' ? ctx.workspaceId : ''
+  if (id.startsWith('identity:') || id.startsWith('folder:')) return id
+  if (id) return `raw:${shortHash(id)}`
+  const name = typeof ctx.displayName === 'string' ? ctx.displayName : ''
+  const branch = typeof ctx.branch === 'string' ? ctx.branch : ''
+  if (!name && !branch) return null
+  return `name:${shortHash(`${name}|${branch}`)}`
+}
+
+function shortHash(s: string): string {
+  return createHash('sha256').update(s).digest('hex').slice(0, 16)
+}
+
+export const isEmptyText =(text: string): boolean => text.trim().length === 0
 
 function isNote(v: unknown): v is Note {
   return !!v && typeof v === 'object' && typeof (v as Note).text === 'string'

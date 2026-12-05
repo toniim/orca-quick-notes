@@ -702,13 +702,21 @@
   claimFocus()
   var first = true
   function boot(ctx) { if (first) first = false; onContext(ctx) }
-  api.on('workspace.changed', function (payload) { boot(payload ? payload.context : null) })
+  // Orca hides the id of a workspace without an identity from panels, so the panel never reads
+  // the event's workspaceId: the event only says "something changed", the worker answers who.
+  var readSeq = 0
+  function readContext() {
+    var seq = ++readSeq
+    return request('context.get').then(function (r) {
+      if (seq !== readSeq) return
+      boot(r && r.workspaceKey ? { workspaceId: r.workspaceKey, displayName: r.label } : null)
+    }, function () {
+      if (seq === readSeq && first) boot(null)
+    })
+  }
+  api.on('workspace.changed', function () { readContext() })
   api.on('agent.status.changed', function () { scheduleRefresh() })
   // In case the first event is slow or this Orca does not replay the current context.
-  api.host.call('workspace.readContext').then(function (ctx) {
-    if (first) boot(ctx)
-  }, function () {
-    if (first) boot(null)
-  })
+  readContext()
   updateCount()
 })()

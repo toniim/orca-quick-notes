@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- Tab notes now work in workspaces without a repository identity, such as a workspace on a remote host. Before, the panel showed only "Global note" there.
+
 ## 1.0.0
 
 First release.
