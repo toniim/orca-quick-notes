@@ -1,0 +1,49 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Quick Notes</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="qn">
+      <header class="bar">
+        <button id="scope" class="scope open" type="button" aria-expanded="true" aria-controls="scopes" title="Notes in this workspace">
+          <span class="caret" aria-hidden="true"></span>
+          <span id="scope-name" class="scope-name">Note</span>
+        </button>
+        <span class="grow"></span>
+        <span id="status" class="status" aria-live="polite"></span>
+        <div class="seg" role="tablist">
+          <button id="tab-edit" class="on" role="tab" aria-selected="true" type="button">Edit</button>
+          <button id="tab-preview" role="tab" aria-selected="false" type="button">Preview</button>
+        </div>
+      </header>
+      <nav id="scopes" class="scopes" aria-label="Notes"></nav>
+      <textarea id="editor" class="editor" spellcheck="false" placeholder="Paste a plan or jot a note. Markdown lists continue on Enter; Tab indents."></textarea>
+      <article id="preview" class="preview" hidden></article>
+      <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+      <div id="confirm" class="confirm" hidden>
+        <span id="confirm-text">The agent is working. Send now?</span>
+        <button id="confirm-yes" class="act" type="button">Send</button>
+        <button id="confirm-no" class="act" type="button">Cancel</button>
+      </div>
+      <footer class="foot">
+        <span id="count">0 chars</span>
+        <span class="grow"></span>
+        <button id="target" class="target" type="button" disabled>→ no terminal</button>
+        <div class="ins">
+          <button id="insert" class="ins-main" type="button" title="Insert into the terminal (Mod+Enter)">Insert note</button>
+          <button id="insert-more" class="ins-more" type="button" aria-haspopup="true" aria-label="More insert options" title="More insert options">▾</button>
+          <div id="insert-menu" class="menu ins-menu" hidden role="menu">
+            <button id="insert-send" class="mi" type="button" role="menuitem"><span class="name">Insert &amp; send</span><span class="sub">Mod+Shift+Enter</span></button>
+          </div>
+        </div>
+        <div id="menu" class="menu" hidden role="menu"></div>
+      </footer>
+    </main>
+    <script src="editor-helpers.js"></script>
+    <script src="md-render.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

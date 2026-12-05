@@ -1,0 +1,65 @@
+{
+  "manifestVersion": 2,
+  "id": "quick-notes",
+  "name": "Quick Notes",
+  "version": "1.0.0",
+  "execution": "trusted-worker",
+  "description": "A Markdown scratch pad in Orca's right sidebar, one note per workspace, for reviewing the plans your agents print.",
+  "license": "MIT",
+  "repository": "https://github.com/toniim/orca-quick-notes",
+  "homepage": "https://github.com/toniim/orca-quick-notes#readme",
+  "engines": {
+    "orca": ">=1.4.274"
+  },
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "quick-notes",
+        "title": "Quick Notes",
+        "icon": "file-text",
+        "entry": "panel/index.html"
+      }
+    ],
+    "commands": [
+      {
+        "id": "quicknotes.open",
+        "title": "Quick Notes: Open"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "quicknotes.open",
+        "key": "Mod+Alt+J"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "terminal:send"
+    },
+    {
+      "kind": "workspace:write"
+    }
+  ],
+  "cover": {
+    "path": "media/cover.png",
+    "alt": "Quick Notes in the right sidebar: a Markdown plan in the editor and the same plan rendered in Preview, with the Insert & send menu"
+  },
+  "screenshots": [
+    {
+      "path": "media/screens.png",
+      "alt": "A tab note in Edit mode, the same note in Preview with a checklist and numbered list, and the Insert & send menu next to the Insert note button"
+    }
+  ]
+}

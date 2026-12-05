@@ -1,0 +1,13 @@
+# Changelog
+
+## 1.0.0
+
+First release.
+
+- Markdown notes in Orca's right sidebar: one per terminal tab and one per workspace.
+- Edit and Preview, list helpers, autosave, light and dark theme.
+- Scope list with agent terminals first, live agent state and a dot on notes with text.
+- Orphaned notes for closed tabs: open, bind to a tab or delete.
+- Insert the note or the selection into a terminal prompt; Insert & send also presses Enter.
+- Shortcuts: `Mod+Enter`, `Mod+Shift+Enter`, `Mod+Alt+J`.
+- Send-to target for the workspace note.

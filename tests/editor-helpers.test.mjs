@@ -1,0 +1,76 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import helpers from '../panel/editor-helpers.js'
+
+const { onEnter, onTab, applyEdit } = helpers
+
+// Runs an edit against text with the caret written as "|" (or a selection as "«" and "»").
+function run(fn, marked, ...rest) {
+  let start, end, text
+  if (marked.includes('«')) {
+    start = marked.indexOf('«')
+    text = marked.replace('«', '')
+    end = text.indexOf('»')
+    text = text.replace('»', '')
+  } else {
+    start = end = marked.indexOf('|')
+    text = marked.replace('|', '')
+  }
+  const edit = fn(text, start, end, ...rest)
+  if (!edit) return null
+  const next = applyEdit(text, edit)
+  const sel = edit.selEnd > edit.selStart
+  return next.slice(0, edit.selStart) + (sel ? '«' : '|') + next.slice(edit.selStart, edit.selEnd) + (sel ? '»' : '') + next.slice(edit.selEnd)
+}
+
+test('Enter continues dash, star and numbered lists', () => {
+  assert.equal(run(onEnter, '- one|'), '- one\n- |')
+  assert.equal(run(onEnter, '* one|'), '* one\n* |')
+  assert.equal(run(onEnter, '1. one|'), '1. one\n2. |')
+  assert.equal(run(onEnter, '9. nine|'), '9. nine\n10. |')
+})
+
+test('Enter continues a task list with an empty box and keeps indent', () => {
+  assert.equal(run(onEnter, '- [x] done|'), '- [x] done\n- [ ] |')
+  assert.equal(run(onEnter, '  - [ ] sub|'), '  - [ ] sub\n  - [ ] |')
+})
+
+test('Enter in the middle of an item moves the rest to the new item', () => {
+  assert.equal(run(onEnter, '- ab|cd'), '- ab\n- |cd')
+})
+
+test('Enter on an empty item ends the list', () => {
+  assert.equal(run(onEnter, '- one\n- |'), '- one\n|')
+  assert.equal(run(onEnter, '1. one\n2. |'), '1. one\n|')
+  assert.equal(run(onEnter, '- [ ] |'), '|')
+})
+
+test('Enter falls through on plain lines, in the marker, and with a selection', () => {
+  assert.equal(onEnter('plain', 5, 5), null)
+  assert.equal(onEnter('- item', 1, 1), null)
+  assert.equal(onEnter('- item', 2, 4), null)
+})
+
+test('Tab and Shift+Tab indent and outdent every selected line', () => {
+  assert.equal(run(onTab, '«- a\n- b»', false), '«  - a\n  - b»')
+  assert.equal(run(onTab, '«  - a\n  - b»', true), '«- a\n- b»')
+  assert.equal(run(onTab, '- a\n«- b\n- c»\n- d', false), '- a\n«  - b\n  - c»\n- d')
+})
+
+test('Tab on a list line indents it and keeps the caret; on text it inserts two spaces', () => {
+  assert.equal(run(onTab, '- a|b', false), '  - a|b')
+  assert.equal(run(onTab, 'x|y', false), 'x  |y')
+  assert.equal(onTab('xy', 1, 1, true), null)
+})
+
+test('Shift+Tab with nothing to remove changes nothing', () => {
+  assert.equal(onTab('- a\n- b', 0, 7, true), null)
+})
+
+test('plainJson drops undefined fields and keeps null, so the host accepts the request', () => {
+  const sent = { workspaceId: 'ws', terminalId: null, terminalTitle: undefined, selection: undefined, submit: false, caret: 0 }
+  const clean = helpers.plainJson(sent)
+  assert.deepEqual(clean, { workspaceId: 'ws', terminalId: null, submit: false, caret: 0 })
+  assert.equal('terminalTitle' in clean, false)
+  assert.equal(helpers.plainJson(undefined), undefined)
+})
