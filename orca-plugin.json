@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "quick-notes",
   "name": "Quick Notes",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "execution": "trusted-worker",
   "description": "A Markdown scratch pad in Orca's right sidebar, one note per terminal tab plus a workspace note, for reviewing the plans your agents print.",
   "license": "MIT",
@@ -33,11 +33,32 @@
         "command": "quicknotes.open",
         "key": "Mod+Alt+J"
       }
+    ],
+    "settings": [
+      {
+        "key": "editorFontFamily",
+        "title": "Note font family",
+        "description": "Font for the note editor and Preview. Leave blank for the default.",
+        "type": "string",
+        "default": "ui-monospace, 'SF Mono', Menlo, monospace"
+      },
+      {
+        "key": "editorFontSize",
+        "title": "Note font size",
+        "description": "Size in pixels, 10 to 32.",
+        "type": "number",
+        "default": 12,
+        "minimum": 10,
+        "maximum": 32
+      }
     ]
   },
   "capabilities": [
     {
       "kind": "storage:own"
+    },
+    {
+      "kind": "settings:own"
     },
     {
       "kind": "workspace:read"

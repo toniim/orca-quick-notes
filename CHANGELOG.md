@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4
+
+- New **Copy** button next to Insert note, and `Mod+Shift+C`. It copies the selected text, or the whole note when nothing is selected, as Markdown. It works without a terminal, so you can copy a note out of a workspace on a paired Orca server.
+- New font settings for the editor and Preview: font family and size. Change them in Orca Settings or with the new `Aa` button in the panel header. The panel updates at once and a wrong value falls back to the default.
+
 ## 1.0.3
 
 - Clicking a tab note in the list now also shows that terminal tab in Orca, so the terminal on screen is the one the note is for.

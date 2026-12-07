@@ -635,6 +635,7 @@
   function canInsert() { return !!cur.workspaceId && !cur.orphan && cur.loaded }
 
   function paintInsert() {
+    if (copyBtn) paintCopy() // copyBtn is set further down; paint calls before that are skipped
     var ok = canInsert()
     insertBtn.disabled = !ok
     insertMore.disabled = !ok
@@ -704,6 +705,167 @@
     doInsert(ev.shiftKey, false)
   })
   ;['select', 'keyup', 'mouseup', 'input', 'focus'].forEach(function (name) { editor.addEventListener(name, paintInsert) })
+
+  // ---- copy to the clipboard ----------------------------------------------------------------
+  // Works without a terminal. Orca has no clipboard API for plugins, so the panel frame's own
+  // clipboard is used: the async API first, then a hidden textarea and execCommand('copy').
+
+  var copyBtn = $('copy')
+  var copyTimer = null
+
+  function legacyCopy(text) {
+    var ta = document.createElement('textarea')
+    ta.value = text
+    ta.setAttribute('readonly', '')
+    ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none'
+    var prev = document.activeElement
+    var s = editor.selectionStart
+    var e = editor.selectionEnd
+    document.body.appendChild(ta)
+    ta.select()
+    var ok = false
+    try { ok = document.execCommand('copy') } catch (err) { ok = false }
+    document.body.removeChild(ta)
+    if (prev && prev.focus) prev.focus()
+    if (prev === editor) editor.setSelectionRange(s, e)
+    return ok
+  }
+
+  // Resolves to '' when the text was copied, else the reason it was not.
+  function writeClipboard(text) {
+    var apiReason = 'the clipboard API is missing'
+    var viaApi = navigator.clipboard && navigator.clipboard.writeText
+      ? navigator.clipboard.writeText(text).then(function () { return '' }, function (e) { return (e && (e.name || e.message)) || 'the clipboard API refused' })
+      : Promise.resolve(apiReason)
+    return viaApi.then(function (reason) {
+      if (!reason) return { ok: true, via: 'clipboard API' }
+      if (legacyCopy(text)) return { ok: true, via: 'execCommand' }
+      return { ok: false, reason: reason + '; execCommand copy was refused too' }
+    })
+  }
+
+  function doCopy() {
+    if (!cur.loaded) return
+    var hadSelection = selectionText() !== ''
+    var text = Ed.copyText(editor.value, editor.selectionStart, editor.selectionEnd, mode === 'edit')
+    if (!text) { setStatus('Nothing to copy', 2000); return }
+    writeClipboard(text).then(function (r) {
+      if (!r.ok) { setStatus('Copy failed: ' + r.reason, 8000); return }
+      copyBtn.textContent = 'Copied'
+      copyBtn.title = (hadSelection ? 'Copied the selection' : 'Copied the note') + ' as Markdown'
+      clearTimeout(copyTimer)
+      copyTimer = setTimeout(function () { copyBtn.textContent = 'Copy'; paintCopy() }, 1500)
+    })
+  }
+
+  function paintCopy() {
+    copyBtn.disabled = !cur.loaded
+    if (copyBtn.textContent === 'Copy') {
+      copyBtn.title = (selectionText() ? 'Copy the selection' : 'Copy the whole note') + ' as Markdown (Mod+Shift+C)'
+    }
+  }
+
+  copyBtn.addEventListener('click', doCopy)
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key.toLowerCase() !== 'c' || !ev.shiftKey || ev.altKey || ev.isComposing || !(ev.metaKey || ev.ctrlKey)) return
+    ev.preventDefault()
+    doCopy()
+  })
+
+  // ---- font settings ------------------------------------------------------------------------
+  // `editorFontFamily` / `editorFontSize` live in the plugin's settings (Orca Settings and this
+  // popover write the same two values). A bad value falls back to the default, never breaks the panel.
+
+  var fontBtn = $('font-btn')
+  var fontPop = $('font-pop')
+  var fontFamilyIn = $('font-family')
+  var fontSizeIn = $('font-size')
+  var fontNow = Ed.normalizeFont(null, null)
+  var FONT_SUGGESTIONS = [Ed.DEFAULT_FAMILY, 'ui-monospace', 'Menlo', 'JetBrains Mono', 'system-ui']
+
+  FONT_SUGGESTIONS.forEach(function (f) {
+    var o = document.createElement('option')
+    o.value = f
+    $('font-list').appendChild(o)
+  })
+
+  function applyFont(rawFamily, rawSize) {
+    var f = Ed.normalizeFont(rawFamily, rawSize)
+    // A family the browser cannot parse is as bad as a blank one.
+    try {
+      if (f.customFamily && window.CSS && CSS.supports && !CSS.supports('font-family', f.family)) f = Ed.normalizeFont(null, rawSize)
+    } catch (e) { f = Ed.normalizeFont(null, rawSize) }
+    fontNow = f
+    var st = document.documentElement.style
+    if (f.customFamily) {
+      st.setProperty('--qn-font', f.family)
+      st.setProperty('--qn-preview-font', f.family)
+    } else {
+      st.removeProperty('--qn-font')
+      st.removeProperty('--qn-preview-font')
+    }
+    st.setProperty('--qn-size', f.size + 'px')
+    paintFontPop(rawFamily)
+  }
+
+  // Keep what the person is typing; repaint the field they are not in.
+  function paintFontPop(rawFamily) {
+    if (document.activeElement !== fontFamilyIn) fontFamilyIn.value = typeof rawFamily === 'string' && rawFamily.trim() ? rawFamily : ''
+    if (document.activeElement !== fontSizeIn) fontSizeIn.value = String(fontNow.size)
+  }
+
+  function readFontSettings() {
+    return api.settings.get().then(function (all) {
+      var s = all && typeof all === 'object' ? all : {}
+      applyFont(s.editorFontFamily, s.editorFontSize)
+    }, function () { applyFont(null, null) })
+  }
+
+  function writeSetting(key, value) {
+    return api.settings.set(key, value).catch(function (e) { setStatus('Font setting failed: ' + errText(e), 5000) })
+  }
+
+  function setFamily(text) {
+    var v = text.trim()
+    applyFont(v, fontNow.size)
+    writeSetting('editorFontFamily', v)
+  }
+
+  function setSize(n) {
+    var v = Ed.normalizeFont(null, n).size
+    applyFont(fontFamilyIn.value, v)
+    fontSizeIn.value = String(v)
+    writeSetting('editorFontSize', v)
+  }
+
+  function togglePop(open) {
+    fontPop.hidden = !open
+    fontBtn.setAttribute('aria-expanded', String(open))
+    if (open) { closeMenu(); closeInsertMenu(); fontFamilyIn.focus() }
+  }
+
+  fontBtn.addEventListener('click', function () { togglePop(fontPop.hidden) })
+  fontFamilyIn.addEventListener('change', function () { setFamily(fontFamilyIn.value) })
+  fontFamilyIn.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); setFamily(fontFamilyIn.value) } })
+  fontSizeIn.addEventListener('change', function () { setSize(fontSizeIn.value) })
+  fontSizeIn.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); setSize(fontSizeIn.value) } })
+  $('font-dec').addEventListener('click', function () { setSize(fontNow.size - 1) })
+  $('font-inc').addEventListener('click', function () { setSize(fontNow.size + 1) })
+  $('font-reset').addEventListener('click', function () {
+    applyFont(Ed.DEFAULT_FAMILY, Ed.DEFAULT_SIZE)
+    fontFamilyIn.value = ''
+    fontSizeIn.value = String(Ed.DEFAULT_SIZE)
+    writeSetting('editorFontFamily', Ed.DEFAULT_FAMILY)
+    writeSetting('editorFontSize', Ed.DEFAULT_SIZE)
+  })
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && !fontPop.hidden) { togglePop(false); fontBtn.focus() }
+  })
+
+  try {
+    api.settings.onDidChange(function () { readFontSettings() })
+  } catch (e) { /* settings:own missing: the defaults stay */ }
+  readFontSettings()
 
   // "Quick Notes: Open" (Mod+Alt+J) asks the panel to focus the editor. The worker also keeps a
   // flag for a panel that mounts after the command ran.

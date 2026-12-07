@@ -14,11 +14,26 @@
         </button>
         <span class="grow"></span>
         <span id="status" class="status" aria-live="polite"></span>
+        <button id="font-btn" class="gear" type="button" aria-expanded="false" aria-controls="font-pop" title="Font family and size" aria-label="Font settings">Aa</button>
         <div class="seg" role="tablist">
           <button id="tab-edit" class="on" role="tab" aria-selected="true" type="button">Edit</button>
           <button id="tab-preview" role="tab" aria-selected="false" type="button">Preview</button>
         </div>
       </header>
+      <div id="font-pop" class="fontpop" hidden role="dialog" aria-label="Font settings">
+        <label class="frow"><span>Family</span>
+          <input id="font-family" type="text" list="font-list" spellcheck="false" autocomplete="off" placeholder="Default" />
+          <datalist id="font-list"></datalist>
+        </label>
+        <div class="frow"><span>Size</span>
+          <button id="font-dec" class="act" type="button" aria-label="Smaller" title="Smaller">−</button>
+          <input id="font-size" type="number" min="10" max="32" step="1" inputmode="numeric" />
+          <button id="font-inc" class="act" type="button" aria-label="Larger" title="Larger">+</button>
+          <span class="muted">px</span>
+          <span class="grow"></span>
+          <button id="font-reset" class="act" type="button" title="Back to the default font and size">Reset</button>
+        </div>
+      </div>
       <nav id="scopes" class="scopes" aria-label="Notes"></nav>
       <textarea id="editor" class="editor" spellcheck="false" placeholder="Paste a plan or jot a note. Markdown lists continue on Enter; Tab indents."></textarea>
       <article id="preview" class="preview" hidden></article>
@@ -32,6 +47,7 @@
         <span id="count">0 chars</span>
         <span class="grow"></span>
         <button id="target" class="target" type="button" disabled>→ no terminal</button>
+        <button id="copy" class="copy" type="button" title="Copy the selection, or the whole note, as Markdown (Mod+Shift+C)">Copy</button>
         <div class="ins">
           <button id="insert" class="ins-main" type="button" title="Insert into the terminal (Mod+Enter)">Insert note</button>
           <button id="insert-more" class="ins-more" type="button" aria-haspopup="true" aria-label="More insert options" title="More insert options">▾</button>

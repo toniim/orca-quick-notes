@@ -112,3 +112,37 @@ test('isTyping: needs editor focus and a key within 2 s', () => {
   assert.equal(isTyping(false, 10_000, 10_100), false)
   assert.equal(isTyping(true, undefined, 10_100), false)
 })
+
+const { normalizeFont, copyText, DEFAULT_FAMILY, DEFAULT_SIZE } = helpers
+
+test('normalizeFont: blank, wrong type and unsafe family give the default', () => {
+  for (const bad of ['', '   ', null, undefined, 12, {}, 'a;b', 'x{y}', 'a'.repeat(201)]) {
+    const r = normalizeFont(bad, 14)
+    assert.equal(r.family, DEFAULT_FAMILY)
+    assert.equal(r.customFamily, false)
+  }
+})
+
+test('normalizeFont: a real family is kept, trimmed and collapsed', () => {
+  const r = normalizeFont("  JetBrains   Mono , monospace ", 14)
+  assert.equal(r.family, 'JetBrains Mono , monospace')
+  assert.equal(r.customFamily, true)
+  assert.equal(normalizeFont(DEFAULT_FAMILY, 12).customFamily, false)
+})
+
+test('normalizeFont: size is clamped to 10-32 and bad values give the default', () => {
+  assert.equal(normalizeFont('', 5).size, 10)
+  assert.equal(normalizeFont('', 99).size, 32)
+  assert.equal(normalizeFont('', 14).size, 14)
+  assert.equal(normalizeFont('', '18').size, 18)
+  for (const bad of [null, undefined, 'big', '', NaN, Infinity, {}, true]) assert.equal(normalizeFont('', bad).size, DEFAULT_SIZE)
+})
+
+test('copyText: selection when there is one, else the whole note', () => {
+  const note = 'Xin chào\n```go\nfmt.Println("hi")\n```\n'
+  assert.equal(copyText(note, 0, 8, true), 'Xin chào')
+  assert.equal(copyText(note, 3, 3, true), note)
+  assert.equal(copyText(note, 0, 8, false), note) // Preview: the selection is not visible
+  assert.equal(copyText('', 0, 0, true), '')
+  assert.equal(copyText(undefined, 0, 4, true), '')
+})

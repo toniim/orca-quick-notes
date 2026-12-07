@@ -113,7 +113,48 @@
     return typing ? 'defer' : 'switch'
   }
 
+  // ---- font settings ---------------------------------------------------------------------------
+
+  var DEFAULT_FAMILY = "ui-monospace, 'SF Mono', Menlo, monospace"
+  var DEFAULT_SIZE = 12
+  var MIN_SIZE = 10
+  var MAX_SIZE = 32
+
+  // Turns whatever the settings store holds into values the panel can apply. A wrong type, a blank
+  // string, a family with CSS-breaking characters or a size that is not a finite number gives the
+  // default; a size outside 10-32 is clamped. `customFamily` is false for the default, so Preview
+  // keeps its own text font until the person picks one.
+  function normalizeFont(rawFamily, rawSize) {
+    var family = DEFAULT_FAMILY
+    if (typeof rawFamily === 'string') {
+      var f = rawFamily.replace(/\s+/g, ' ').trim()
+      if (f && f.length <= 200 && !/[;{}<>\\]/.test(f)) family = f
+    }
+    var size = DEFAULT_SIZE
+    var n = typeof rawSize === 'string' && rawSize.trim() !== '' ? Number(rawSize) : rawSize
+    if (typeof n === 'number' && isFinite(n)) size = Math.min(MAX_SIZE, Math.max(MIN_SIZE, Math.round(n * 2) / 2))
+    return { family: family, size: size, customFamily: family !== DEFAULT_FAMILY }
+  }
+
+  // ---- copy -----------------------------------------------------------------------------------
+
+  // What Copy puts on the clipboard: the selection when there is one, else the whole note, raw
+  // Markdown. `selectionVisible` is false when the editor is not the visible view (Preview).
+  function copyText(value, selStart, selEnd, selectionVisible) {
+    var text = typeof value === 'string' ? value : ''
+    if (selectionVisible && typeof selStart === 'number' && typeof selEnd === 'number' && selEnd > selStart) {
+      return text.slice(selStart, selEnd)
+    }
+    return text
+  }
+
   var api = {
+    DEFAULT_FAMILY: DEFAULT_FAMILY,
+    DEFAULT_SIZE: DEFAULT_SIZE,
+    MIN_SIZE: MIN_SIZE,
+    MAX_SIZE: MAX_SIZE,
+    normalizeFont: normalizeFont,
+    copyText: copyText,
     onEnter: onEnter,
     onTab: onTab,
     applyEdit: applyEdit,

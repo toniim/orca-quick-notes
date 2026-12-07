@@ -11,6 +11,8 @@ A Markdown scratch pad in Orca's right sidebar. Keep a note for each terminal ta
 - Lists keep going when you press Enter (`-`, `*`, `1.`, `- [ ]`). Enter on an empty item ends the list. Tab and Shift+Tab indent the selected lines.
 - Saves by itself 500 ms after you stop typing, when you leave the editor and when the panel closes. The text and the caret come back after a reload.
 - Follows Orca's light and dark theme.
+- Choose the font family and size of the editor and Preview.
+- Copy the note, or a selection, to the clipboard as Markdown. It works without a terminal.
 - Insert the note, or the text you selected, into a terminal tab. The text lands in the prompt and is not sent, so you can still edit it. Insert & send also presses Enter.
 
 ## Install
@@ -39,6 +41,8 @@ Then open the **Quick Notes** icon in the right sidebar, or press `Mod+Alt+J`.
 - **Workspace note.** The last row. Use it for text that belongs to the whole workspace. The footer shows where the note will be sent (`→ title · state`). A tab note always goes to its own tab. For the workspace note, open the footer and choose any tab as the send-to target.
 - **Insert.** `Insert note` (or `Mod+Enter`) puts the note into the target prompt. If you selected text in the editor, only the selection is inserted. If the agent is working, the panel asks before it types.
 - **Insert & send.** The `▾` next to the button, or `Mod+Shift+Enter`, inserts the text and presses Enter.
+- **Copy.** `Copy` (or `Mod+Shift+C`) copies the selection, or the whole note when nothing is selected, as raw Markdown. It does not need a terminal, so it also works in a workspace on a paired Orca server.
+- **Font.** The `Aa` button in the panel header sets the font family and size. The same two settings, **Note font family** and **Note font size**, are in Orca Settings for the plugin, and both places always hold the same values. A blank family uses the default font. The size is kept between 10 and 32 px. Preview keeps its own text font until you pick a family, and code blocks always stay monospace.
 - **Open.** `Mod+Alt+J` (command `Quick Notes: Open`) shows the panel.
 - **Closed tabs.** When a tab closes, its note stays under **Orphaned** with the old title and date. **Open** it, **Bind to tab** (moves the text to a tab that has no text yet) or **Delete** it (asks first). Nothing is deleted without you.
 
@@ -57,6 +61,7 @@ Then open the **Quick Notes** icon in the right sidebar, or press `Mod+Alt+J`.
 | Capability | Why it is needed |
 | --- | --- |
 | `storage:own` | Saves your notes in the plugin's own storage. |
+| `settings:own` | Keeps the font family and size you choose. |
 | `workspace:read` | Finds the focused workspace and its terminal tabs, and notices when a tab closes. |
 | `agent:read` | Shows the agent name and state next to a tab, and picks the only agent as the default target. |
 | `terminal:send` | Types the note into the prompt of the target terminal. |
